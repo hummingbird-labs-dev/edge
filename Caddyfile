@@ -9,3 +9,10 @@ ha.hummingbirdlabs.dev {
   }
   reverse_proxy {$HOMEASSISTANT_UPSTREAM}
 }
+# Kubernetes ingress-nginx (add more hostnames comma-separated)
+apps.hummingbirdlabs.dev {
+  tls {
+    dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+  }
+  reverse_proxy {$K8S_INGRESS_UPSTREAM}
+}
