@@ -14,3 +14,4 @@ ha.hummingbirdlabs.dev {
 # grafana.hummingbirdlabs.dev {
 #   reverse_proxy {$CADDY_K8S_UPSTREAM}
 # }
+bogus_directive {
