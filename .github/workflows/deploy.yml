@@ -16,7 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # internal/ needs the Cloudflare DNS module, so the internal-edge host validates it before reload.
+      # Only external/ is validated here; internal/ needs the Cloudflare DNS module,
+      # so the deploy job validates it on the internal-edge host before reload.
       - name: Validate external Caddyfile
         run: |
           docker run --rm -v "$PWD/external/Caddyfile:/etc/caddy/Caddyfile:ro" \
