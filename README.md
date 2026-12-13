@@ -8,7 +8,8 @@ Caddy configuration for the two edge hosts:
 | `internal/` | `internal-edge` | Deployed by GitHub Actions when `main` changes         |
 
 Edit the Caddyfile, merge to `main`, and the pipeline validates it, installs it
-on the matching host, and reloads Caddy. `internal/Caddyfile` is a single site
+and its environment (`/etc/caddy/caddy.env`, from Infisical) on the matching host, and reloads
+Caddy (restarts it when the environment changed). `internal/Caddyfile` is a single site
 block (`INTERNAL_HOSTS` routed to `INTERNAL_UPSTREAM`) with Cloudflare DNS-01 TLS.
 
 ## How it works
@@ -21,10 +22,11 @@ edit external/Caddyfile -> PR (validate) -> merge to main -> arc-runner-set -> s
 - Pushes to `main` that change `external/`, `internal/`, `scripts/**` or the workflow also run
   `scripts/deploy.sh <external|internal>` (one matrix job per host) on the self-hosted `arc-runner-set` runner. It copies the
   file to the host as the restricted `edge-deploy` user, validates it there,
-  replaces `/etc/caddy/Caddyfile`, and reloads Caddy. If the reload fails the
-  previous Caddyfile is restored.
-- `edge-deploy` can only replace the Caddyfile and run
-  `sudo systemctl reload caddy`.
+  replaces `/etc/caddy/Caddyfile` and `/etc/caddy/caddy.env`, and reloads Caddy
+  (`restart` if `caddy.env` changed, since reload does not re-read it). If that fails the
+  previous Caddyfile and `caddy.env` are restored.
+- `edge-deploy` can only replace those two files and run
+  `sudo systemctl reload caddy` / `restart caddy`.
 
 ## Adding or removing a hostname
 
@@ -38,16 +40,34 @@ wildcards), then open a PR and merge it:
 ```
 
 Also create the DNS record pointing at the edge host. Remove the block to
-unpublish. Upstream addresses and the ACME email are not in git: they come from
-environment placeholders (`{$CADDY_HA_UPSTREAM}`, `{$CADDY_K8S_UPSTREAM}`,
-`{$CADDY_ACME_EMAIL}`) loaded from `/etc/caddy/caddy.env` on the host.
+unpublish. Hostnames, upstream addresses, the ACME email and the Cloudflare token are not in git:
+they are environment placeholders (`{$CADDY_HA_UPSTREAM}`, `{$INTERNAL_HOSTS}`, ...)
+loaded from `/etc/caddy/caddy.env`, which the pipeline writes from Infisical on every
+deploy. A new placeholder needs a matching Infisical key (and an entry in the
+`required` list in `scripts/deploy.sh`).
+
+## Caddy environment (Infisical)
+
+In project `hummingbirdlabs-dev-m77-b`, env `prod`, the pipeline reads every key in
+the folder for each host and writes it to that host's `caddy.env`
+(secrets are masked in logs; the deploy fails if a required key is missing):
+
+| Folder           | Required keys                                                                                   |
+| ---------------- | ----------------------------------------------------------------------------------------------- |
+| `/edge/external` | `CADDY_ACME_EMAIL`, `CADDY_ROOT_HOST`, `CADDY_HA_HOST`, `CADDY_HA_UPSTREAM`, `CADDY_K8S_UPSTREAM` |
+| `/edge/internal` | `CLOUDFLARE_API_TOKEN`, `CADDY_ACME_EMAIL`, `INTERNAL_HOSTS`, `INTERNAL_UPSTREAM`                |
+
+Values must be single-line and shell-safe (no spaces). The runner's Infisical identity
+needs read access to `/edge/**`. To change a value, edit it in Infisical and re-run the
+`deploy` workflow (`workflow_dispatch`).
 
 ## One-time setup
 
 1. Provision the LXC with Terraform and bootstrap it from
    [`configuration`](../configuration): `ansible-playbook playbooks/caddy-v2.yml` (internal: `playbooks/internal-edge.yml`).
-   It installs Caddy, writes `caddy.env`, and creates the `edge-deploy` user
-   with the deploy public key.
+   It installs Caddy, seeds an empty `caddy.env` and Caddyfile, and creates the
+   `edge-deploy` user with the deploy public key. Re-run it once when upgrading from the
+   old flow so `edge-deploy` may own `caddy.env` and restart Caddy.
 2. In Infisical (project `hummingbirdlabs-dev-m77-b`, env `prod`, path `/edge`) add
    `EXTERNAL_EDGE_HOST` and `INTERNAL_EDGE_HOST` (the host addresses),
    `EDGE_DEPLOY_SSH_KEY` (private key matching `caddy_deploy_public_key` in
@@ -59,8 +79,7 @@ environment placeholders (`{$CADDY_HA_UPSTREAM}`, `{$CADDY_K8S_UPSTREAM}`,
    other `INFISICAL_*` settings are set on the runner in the `platform` repo. No deploy
    secrets live in GitHub or in a Kubernetes Secret.
 
-To change an upstream or the ACME email, edit `configuration/.env` and re-run
-the playbook with `--tags config`.
+3. Add the `/edge/external` and `/edge/internal` keys listed above.
 
 ## Local validation
 
