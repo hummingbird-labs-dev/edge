@@ -2,6 +2,18 @@
 # configuration/templates/caddyfile-v2.j2). Hostnames and upstreams come from env.
 {
   email {$CADDY_ACME_EMAIL}
+  on_demand_tls {
+    ask http://127.0.0.1:9123/check
+  }
+}
+
+# Local-only: allow on-demand certs only for names under the wildcard domain.
+# Replace the suffix below with your wildcard domain (see CADDY_K8S_DOMAIN).
+http://127.0.0.1:9123 {
+  bind 127.0.0.1
+  @allowed expression `{query.domain}.endsWith(".example.com")`
+  respond @allowed "ok" 200
+  respond 403
 }
 
 {$CADDY_HA_DOMAIN} {
@@ -9,5 +21,8 @@
 }
 
 {$CADDY_K8S_DOMAIN} {
+  tls {
+    on_demand
+  }
   reverse_proxy {$CADDY_K8S_UPSTREAM}
 }

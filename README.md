@@ -13,14 +13,16 @@
 ## Routing overview
 
 - `{$CADDY_HA_DOMAIN}` → Home Assistant (`{$CADDY_HA_UPSTREAM}`)
-- `{$CADDY_K8S_DOMAIN}` → Kubernetes ingress-nginx LoadBalancer
-  (`{$CADDY_K8S_UPSTREAM}`); Caddy preserves the `Host` header
+- `{$CADDY_K8S_DOMAIN}` (wildcard, e.g. `*.example.com`) → Kubernetes
+  ingress-nginx LoadBalancer (`{$CADDY_K8S_UPSTREAM}`); Caddy preserves the
+  `Host` header. The HA host matches first. Wildcard subdomain certs are issued
+  on demand (HTTP-01, no DNS token), gated by a local `ask` endpoint
 - TLS is automatic (ACME HTTP-01/TLS-ALPN-01); ports 80/443 must be reachable
 
 ## Deployment
 
 Set `caddy_acme_email`, `caddy_ha_domain`, `caddy_ha_upstream`,
-`caddy_k8s_domains` and `caddy_k8s_upstream` in `configuration/.env`
+`caddy_k8s_domain` and `caddy_k8s_upstream` in `configuration/.env`
 (Git-ignored), then:
 
 ```sh
