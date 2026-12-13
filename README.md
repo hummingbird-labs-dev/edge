@@ -55,8 +55,8 @@ environment placeholders (`{$CADDY_HA_UPSTREAM}`, `{$CADDY_K8S_UPSTREAM}`,
    `ssh-keyscan -t ed25519` lines for both hosts). The workflow fetches them
    at run time with `scripts/fetch-secrets.sh`, logging in to Infisical as the
    runner pod's Kubernetes service account (a machine identity using Kubernetes
-   auth, allowed for `arc-runners/default`, with read access to `/edge`). Set
-   its ID as the GitHub Actions variable `INFISICAL_IDENTITY_ID`. No deploy
+   auth, allowed for `arc-runners/default`, with read access to `/edge`). Its ID and the
+   other `INFISICAL_*` settings are set on the runner in the `platform` repo. No deploy
    secrets live in GitHub or in a Kubernetes Secret.
 
 To change an upstream or the ACME email, edit `configuration/.env` and re-run

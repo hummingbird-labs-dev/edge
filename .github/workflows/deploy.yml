@@ -43,13 +43,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Deploy ${{ matrix.target }}-edge
-        # Secrets are fetched from Infisical at run time using the runner's service account.
-        env:
-          INFISICAL_URL: http://infisical-infisical-standalone-infisical.infisical.svc.cluster.local:8080
-          INFISICAL_IDENTITY_ID: ${{ vars.INFISICAL_IDENTITY_ID }}
-          INFISICAL_PROJECT_SLUG: hummingbirdlabs-dev-m77-b
-          INFISICAL_ENVIRONMENT: prod
-          INFISICAL_SECRET_PATH: /edge
+        # Secrets are fetched from Infisical at run time using the runner's service account;
+        # connection settings (INFISICAL_*) come from the runner pod environment.
         run: |
           d="$RUNNER_TEMP/edge-secrets"
           ./scripts/fetch-secrets.sh "$d"
