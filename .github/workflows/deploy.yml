@@ -40,7 +40,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Deploy ${{ matrix.target }}-edge
         env:
-          EDGE_HOST: ${{ matrix.target == 'external' && secrets.EDGE_HOST || secrets.INTERNAL_EDGE_HOST }}
+          EDGE_HOST: ${{ matrix.target == 'external' && secrets.EXTERNAL_EDGE_HOST || secrets.INTERNAL_EDGE_HOST }}
           EDGE_SSH_KEY: ${{ secrets.EDGE_DEPLOY_SSH_KEY }}
           EDGE_KNOWN_HOSTS: ${{ secrets.EDGE_KNOWN_HOSTS }}
         run: |
