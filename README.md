@@ -52,8 +52,12 @@ environment placeholders (`{$CADDY_HA_UPSTREAM}`, `{$CADDY_K8S_UPSTREAM}`,
    `EXTERNAL_EDGE_HOST` and `INTERNAL_EDGE_HOST` (the host addresses),
    `EDGE_DEPLOY_SSH_KEY` (private key matching `caddy_deploy_public_key` in
    `configuration/.env`) and `EDGE_KNOWN_HOSTS` (the pinned
-   `ssh-keyscan -t ed25519` lines for both hosts). The `platform` repo syncs them
-   into the runner pods at `/secrets/edge-deploy`; no deploy secrets live in GitHub.
+   `ssh-keyscan -t ed25519` lines for both hosts). The workflow fetches them
+   at run time with `scripts/fetch-secrets.sh`, logging in to Infisical as the
+   runner pod's Kubernetes service account (a machine identity using Kubernetes
+   auth, allowed for `arc-runners/default`, with read access to `/edge`). Set
+   its ID as the GitHub Actions variable `INFISICAL_IDENTITY_ID`. No deploy
+   secrets live in GitHub or in a Kubernetes Secret.
 
 To change an upstream or the ACME email, edit `configuration/.env` and re-run
 the playbook with `--tags config`.
