@@ -1,18 +1,13 @@
-# Caddy configuration — standalone Home Assistant edge proxy
+# Reference Caddyfile for the external-edge LXC (rendered by Ansible from
+# configuration/templates/caddyfile-v2.j2). Hostnames and upstreams come from env.
 {
-  email {$CADDY_EMAIL}
+  email {$CADDY_ACME_EMAIL}
 }
 
-ha.hummingbirdlabs.dev {
-  tls {
-    dns cloudflare {env.CLOUDFLARE_API_TOKEN}
-  }
-  reverse_proxy {$HOMEASSISTANT_UPSTREAM}
+{$CADDY_HA_DOMAIN} {
+  reverse_proxy {$CADDY_HA_UPSTREAM}
 }
-# Kubernetes ingress-nginx (add more hostnames comma-separated)
-apps.hummingbirdlabs.dev {
-  tls {
-    dns cloudflare {env.CLOUDFLARE_API_TOKEN}
-  }
-  reverse_proxy {$K8S_INGRESS_UPSTREAM}
+
+{$CADDY_K8S_DOMAIN} {
+  reverse_proxy {$CADDY_K8S_UPSTREAM}
 }
