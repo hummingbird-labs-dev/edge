@@ -62,6 +62,10 @@ Values must be single-line and shell-safe (no spaces). The runner's Infisical id
 needs read access to `/edge/**`. To change a value, edit it in Infisical and re-run the
 `deploy` workflow (`workflow_dispatch`).
 
+`INTERNAL_HOSTS` must include every hostname served from the cluster, including the Grafana
+hostname (`GRAFANA_URL` in `/lan/hostnames`, see the [`platform`](../platform) README), and
+LAN DNS must resolve it to the internal edge.
+
 ## One-time setup
 
 1. Provision the LXC with Terraform and bootstrap it from
