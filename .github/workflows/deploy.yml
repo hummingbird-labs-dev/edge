@@ -2,10 +2,10 @@ name: deploy
 
 on:
   pull_request:
-    paths: [external/**, scripts/**, .github/workflows/deploy.yml]
+    paths: [external/**, internal/**, scripts/**, .github/workflows/deploy.yml]
   push:
     branches: [main]
-    paths: [external/**, scripts/**, .github/workflows/deploy.yml]
+    paths: [external/**, internal/**, scripts/**, .github/workflows/deploy.yml]
   workflow_dispatch:
 
 permissions:
@@ -16,7 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate Caddyfile
+      # internal/ needs the Cloudflare DNS module, so the internal-edge host validates it before reload.
+      - name: Validate external Caddyfile
         run: |
           docker run --rm -v "$PWD/external/Caddyfile:/etc/caddy/Caddyfile:ro" \
             -e CADDY_ACME_EMAIL=ci@example.com \
@@ -30,12 +31,16 @@ jobs:
     needs: validate
     if: github.event_name != 'pull_request'
     runs-on: arc-runner-set
-    concurrency: deploy-external-edge
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [external, internal]
+    concurrency: deploy-${{ matrix.target }}-edge
     steps:
       - uses: actions/checkout@v4
-      - name: Deploy to external-edge
+      - name: Deploy ${{ matrix.target }}-edge
         env:
-          EDGE_HOST: ${{ secrets.EDGE_HOST }}
+          EDGE_HOST: ${{ matrix.target == 'external' && secrets.EDGE_HOST || secrets.INTERNAL_EDGE_HOST }}
           EDGE_SSH_KEY: ${{ secrets.EDGE_DEPLOY_SSH_KEY }}
           EDGE_KNOWN_HOSTS: ${{ secrets.EDGE_KNOWN_HOSTS }}
         run: |
@@ -44,5 +49,5 @@ jobs:
           printf '%s\n' "$EDGE_SSH_KEY" > "$RUNNER_TEMP/edge_key"
           printf '%s\n' "$EDGE_KNOWN_HOSTS" > "$RUNNER_TEMP/edge_known_hosts"
           EDGE_HOST="$EDGE_HOST" EDGE_SSH_KEY_FILE="$RUNNER_TEMP/edge_key" \
-            EDGE_KNOWN_HOSTS_FILE="$RUNNER_TEMP/edge_known_hosts" ./scripts/deploy.sh
+            EDGE_KNOWN_HOSTS_FILE="$RUNNER_TEMP/edge_known_hosts" ./scripts/deploy.sh "${{ matrix.target }}"
           rm -f "$RUNNER_TEMP/edge_key" "$RUNNER_TEMP/edge_known_hosts"

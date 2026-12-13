@@ -5,14 +5,11 @@ Caddy configuration for the two edge hosts:
 | Folder      | Host            | How it is applied                                      |
 | ----------- | --------------- | ------------------------------------------------------ |
 | `external/` | `external-edge` | Deployed by GitHub Actions when `main` changes         |
-| `internal/` | `internal-edge` | Reference only; rendered by Ansible in `configuration` |
+| `internal/` | `internal-edge` | Deployed by GitHub Actions when `main` changes         |
 
-Edit `external/Caddyfile`, merge to `main`, and the pipeline validates it,
-installs it on the host, and reloads Caddy. `internal/Caddyfile` documents the
-LAN wildcard-TLS config as a single site block (`INTERNAL_HOSTS` routed to
-`INTERNAL_UPSTREAM`). The live file is still rendered by
-`configuration/templates/internal-edge.Caddyfile.j2`, which has per-service
-upstreams, so it is not a literal copy.
+Edit the Caddyfile, merge to `main`, and the pipeline validates it, installs it
+on the matching host, and reloads Caddy. `internal/Caddyfile` is a single site
+block (`INTERNAL_HOSTS` routed to `INTERNAL_UPSTREAM`) with Cloudflare DNS-01 TLS.
 
 ## How it works
 
@@ -21,8 +18,8 @@ edit external/Caddyfile -> PR (validate) -> merge to main -> arc-runner-set -> s
 ```
 
 - Pull requests run `caddy validate` only.
-- Pushes to `main` that change `external/`, `scripts/**` or the workflow also run
-  `scripts/deploy.sh` on the self-hosted `arc-runner-set` runner. It copies the
+- Pushes to `main` that change `external/`, `internal/`, `scripts/**` or the workflow also run
+  `scripts/deploy.sh <external|internal>` (one matrix job per host) on the self-hosted `arc-runner-set` runner. It copies the
   file to the host as the restricted `edge-deploy` user, validates it there,
   replaces `/etc/caddy/Caddyfile`, and reloads Caddy. If the reload fails the
   previous Caddyfile is restored.
@@ -48,13 +45,13 @@ environment placeholders (`{$CADDY_HA_UPSTREAM}`, `{$CADDY_K8S_UPSTREAM}`,
 ## One-time setup
 
 1. Provision the LXC with Terraform and bootstrap it from
-   [`configuration`](../configuration): `ansible-playbook playbooks/caddy-v2.yml`.
+   [`configuration`](../configuration): `ansible-playbook playbooks/caddy-v2.yml` (internal: `playbooks/internal-edge.yml`).
    It installs Caddy, writes `caddy.env`, and creates the `edge-deploy` user
    with the deploy public key.
-2. Add these repository secrets here: `EDGE_HOST` (the edge host address),
+2. Add these repository secrets here: `EDGE_HOST` and `INTERNAL_EDGE_HOST` (the host addresses),
    `EDGE_DEPLOY_SSH_KEY` (private key matching `caddy_deploy_public_key` in
-   `configuration/.env`) and `EDGE_KNOWN_HOSTS` (the host's pinned
-   `ssh-keyscan -t ed25519` line).
+   `configuration/.env`) and `EDGE_KNOWN_HOSTS` (the pinned
+   `ssh-keyscan -t ed25519` lines for both hosts).
 
 To change an upstream or the ACME email, edit `configuration/.env` and re-run
 the playbook with `--tags config`.
