@@ -27,5 +27,8 @@ curl -fsS -G -H "Authorization: Bearer ${token}" \
   jq -r '.secrets[] | [.secretKey, (.secretValue | @base64)] | @tsv' |
   while IFS=$'\t' read -r key value; do
     printf '%s' "$value" | base64 -d > "${out}/${key}"
+    # Mask each single-line value so it never shows up in workflow logs.
+    v="$(cat "${out}/${key}")"
+    if [[ -n "$v" && "$v" != *$'\n'* ]]; then echo "::add-mask::${v}"; fi
   done
-ls "$out"
+echo "fetched keys from ${path}:" && ls "$out"

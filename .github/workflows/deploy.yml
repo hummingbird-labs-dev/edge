@@ -47,8 +47,12 @@ jobs:
         # connection settings (INFISICAL_*) come from the runner pod environment.
         run: |
           d="$RUNNER_TEMP/edge-secrets"
+          e="$RUNNER_TEMP/edge-env"
           ./scripts/fetch-secrets.sh "$d"
+          # The Caddy environment (caddy.env) lives under /edge/<target> in Infisical.
+          INFISICAL_SECRET_PATH="/edge/${{ matrix.target }}" ./scripts/fetch-secrets.sh "$e"
           EDGE_HOST="$(cat "$d/${{ matrix.host_file }}")" \
             EDGE_SSH_KEY_FILE="$d/EDGE_DEPLOY_SSH_KEY" \
-            EDGE_KNOWN_HOSTS_FILE="$d/EDGE_KNOWN_HOSTS" ./scripts/deploy.sh "${{ matrix.target }}"
-          rm -rf "$d"
+            EDGE_KNOWN_HOSTS_FILE="$d/EDGE_KNOWN_HOSTS" \
+            EDGE_ENV_DIR="$e" ./scripts/deploy.sh "${{ matrix.target }}"
+          rm -rf "$d" "$e"
