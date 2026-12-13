@@ -18,18 +18,18 @@
     dns cloudflare {env.CLOUDFLARE_API_TOKEN}
   }
 
-  @caddy host caddy.{$INTERNAL_DOMAIN}
+  @caddy host {$CADDY_METRICS_HOST}
   handle @caddy {
     metrics
   }
 
   # One matcher and handle per service; add a block to publish another.
-  @grafana host grafana.{$INTERNAL_DOMAIN}
+  @grafana host {$GRAFANA_HOST}
   handle @grafana {
     reverse_proxy {$GRAFANA_UPSTREAM}
   }
 
-  @infisical host infisical.{$INTERNAL_DOMAIN}
+  @infisical host {$INFISICAL_HOST}
   handle @infisical {
     reverse_proxy {$K8S_INGRESS_UPSTREAM}
   }
