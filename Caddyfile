@@ -71,6 +71,3 @@ test.{$LAN_DOMAIN}:443 {
 {$POSTGRES_SUBDOMAIN}.{$LAN_DOMAIN} {
   reverse_proxy {$POSTGRES_UPSTREAM}
 }
-{$PGADMIN_SUBDOMAIN}.{$LAN_DOMAIN} {
-  reverse_proxy {$PGADMIN_UPSTREAM}
-}
