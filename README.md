@@ -9,9 +9,10 @@ Caddy configuration for the two edge hosts:
 
 Edit `external/Caddyfile`, merge to `main`, and the pipeline validates it,
 installs it on the host, and reloads Caddy. `internal/Caddyfile` documents the
-LAN wildcard-TLS config; the live file comes from
-`configuration/templates/internal-edge.Caddyfile.j2` and the gitignored
-`internal_edge_services` list, so change both together.
+LAN wildcard-TLS config as a single site block (`INTERNAL_HOSTS` routed to
+`INTERNAL_UPSTREAM`). The live file is still rendered by
+`configuration/templates/internal-edge.Caddyfile.j2`, which has per-service
+upstreams, so it is not a literal copy.
 
 ## How it works
 
