@@ -19,8 +19,8 @@ edit external/Caddyfile -> PR (validate) -> merge to main -> arc-runner-set -> s
 ```
 
 - Pull requests run `caddy validate` only.
-- Pushes to `main` that change `external/`, `internal/`, `scripts/**` or the workflow also run
-  `scripts/deploy.sh <external|internal>` (one matrix job per host) on the self-hosted `arc-runner-set` runner. It copies the
+- Pushes to `main` that change `external/`, `internal/` or the workflow also run the
+  `deploy` job (one matrix job per host; every step is inline in `.github/workflows/deploy.yml`) on the self-hosted `arc-runner-set` runner. It copies the
   file to the host as the restricted `edge-deploy` user, validates it there,
   replaces `/etc/caddy/Caddyfile` and `/etc/caddy/caddy.env`, and reloads Caddy
   (`restart` if `caddy.env` changed, since reload does not re-read it). If that fails the
@@ -44,7 +44,7 @@ unpublish. Hostnames, upstream addresses, the ACME email and the Cloudflare toke
 they are environment placeholders (`{$CADDY_HA_UPSTREAM}`, `{$INTERNAL_HOSTS}`, ...)
 loaded from `/etc/caddy/caddy.env`, which the pipeline writes from Infisical on every
 deploy. A new placeholder needs a matching Infisical key (and an entry in the
-`required` list in `scripts/deploy.sh`).
+`required_env` matrix entry in the workflow).
 
 ## Caddy environment (Infisical)
 
@@ -73,7 +73,7 @@ needs read access to `/edge/**`. To change a value, edit it in Infisical and re-
    `EDGE_DEPLOY_SSH_KEY` (private key matching `caddy_deploy_public_key` in
    `configuration/.env`) and `EDGE_KNOWN_HOSTS` (the pinned
    `ssh-keyscan -t ed25519` lines for both hosts). The workflow fetches them
-   at run time with `scripts/fetch-secrets.sh`, logging in to Infisical as the
+   at run time in the workflow's "Fetch secrets from Infisical" step, logging in to Infisical as the
    runner pod's Kubernetes service account (a machine identity using Kubernetes
    auth, allowed for `arc-runners/default`, with read access to `/edge`). Its ID and the
    other `INFISICAL_*` settings are set on the runner in the `platform` repo. No deploy
