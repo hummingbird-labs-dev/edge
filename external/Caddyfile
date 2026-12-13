@@ -5,12 +5,11 @@
   email {$CADDY_ACME_EMAIL}
 }
 
-ha.hummingbirdlabs.dev {
+{$CADDY_ROOT_HOST} {
+  reverse_proxy {$CADDY_K8S_UPSTREAM}
+}
+
+{$CADDY_HA_HOST} {
   reverse_proxy {$CADDY_HA_UPSTREAM}
 }
 
-# To publish a Kubernetes service, add an explicit hostname block (no wildcards):
-#
-# grafana.hummingbirdlabs.dev {
-#   reverse_proxy {$CADDY_K8S_UPSTREAM}
-# }

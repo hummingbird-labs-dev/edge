@@ -34,7 +34,7 @@ Edit `external/Caddyfile` and add a site block with an **explicit** hostname (no
 wildcards), then open a PR and merge it:
 
 ```caddyfile
-grafana.hummingbirdlabs.dev {
+{$CADDY_APP_HOST} {
   reverse_proxy {$CADDY_K8S_UPSTREAM}
 }
 ```
@@ -61,6 +61,6 @@ the playbook with `--tags config`.
 ## Local validation
 
 ```sh
-CADDY_ACME_EMAIL=a@b.c CADDY_HA_UPSTREAM=http://ha:8123 CADDY_K8S_UPSTREAM=http://k8s:80 \
+CADDY_ACME_EMAIL=a@b.c CADDY_ROOT_HOST=example.com CADDY_HA_HOST=ha.example.com CADDY_HA_UPSTREAM=http://ha:8123 CADDY_K8S_UPSTREAM=http://k8s:80 \
   caddy validate --config external/Caddyfile --adapter caddyfile
 ```

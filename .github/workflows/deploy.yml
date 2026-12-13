@@ -20,6 +20,8 @@ jobs:
         run: |
           docker run --rm -v "$PWD/external/Caddyfile:/etc/caddy/Caddyfile:ro" \
             -e CADDY_ACME_EMAIL=ci@example.com \
+            -e CADDY_ROOT_HOST=example.com \
+            -e CADDY_HA_HOST=ha.example.com \
             -e CADDY_HA_UPSTREAM=http://ha.example.com:8123 \
             -e CADDY_K8S_UPSTREAM=http://k8s.example.com:80 \
             caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
