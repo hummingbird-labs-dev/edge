@@ -69,9 +69,10 @@ jobs:
               "${INFISICAL_URL}/api/v3/secrets/raw" |
               jq -r '.secrets[] | [.secretKey, (.secretValue | @base64)] | @tsv' |
               while IFS=$'\t' read -r key value; do
-                v="$(printf '%s' "$value" | base64 -d)"
-                [[ -n "$v" && "$v" != *$'\n'* ]] && echo "::add-mask::${v}"
-                printf '%s' "$v" > "$2/${key}"
+                # Write the exact bytes (SSH keys need their trailing newline).
+                printf '%s' "$value" | base64 -d > "$2/${key}"
+                v="$(cat "$2/${key}")"
+                [[ -n "$v" && "$v" != *$'\n'* ]] && echo "::add-mask::${v}" || true
               done
             echo "fetched from $1: $(ls "$2" | tr '\n' ' ')"
           }
