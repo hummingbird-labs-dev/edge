@@ -48,10 +48,12 @@ environment placeholders (`{$CADDY_HA_UPSTREAM}`, `{$CADDY_K8S_UPSTREAM}`,
    [`configuration`](../configuration): `ansible-playbook playbooks/caddy-v2.yml` (internal: `playbooks/internal-edge.yml`).
    It installs Caddy, writes `caddy.env`, and creates the `edge-deploy` user
    with the deploy public key.
-2. Add these repository secrets here: `EXTERNAL_EDGE_HOST` and `INTERNAL_EDGE_HOST` (the host addresses),
+2. In Infisical (project `hummingbirdlabs-dev-m77-b`, env `prod`, path `/edge`) add
+   `EXTERNAL_EDGE_HOST` and `INTERNAL_EDGE_HOST` (the host addresses),
    `EDGE_DEPLOY_SSH_KEY` (private key matching `caddy_deploy_public_key` in
    `configuration/.env`) and `EDGE_KNOWN_HOSTS` (the pinned
-   `ssh-keyscan -t ed25519` lines for both hosts).
+   `ssh-keyscan -t ed25519` lines for both hosts). The `platform` repo syncs them
+   into the runner pods at `/secrets/edge-deploy`; no deploy secrets live in GitHub.
 
 To change an upstream or the ACME email, edit `configuration/.env` and re-run
 the playbook with `--tags config`.

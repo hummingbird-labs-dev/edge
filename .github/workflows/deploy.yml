@@ -34,20 +34,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [external, internal]
+        include:
+          - target: external
+            host_file: EXTERNAL_EDGE_HOST
+          - target: internal
+            host_file: INTERNAL_EDGE_HOST
     concurrency: deploy-${{ matrix.target }}-edge
     steps:
       - uses: actions/checkout@v4
       - name: Deploy ${{ matrix.target }}-edge
-        env:
-          EDGE_HOST: ${{ matrix.target == 'external' && secrets.EXTERNAL_EDGE_HOST || secrets.INTERNAL_EDGE_HOST }}
-          EDGE_SSH_KEY: ${{ secrets.EDGE_DEPLOY_SSH_KEY }}
-          EDGE_KNOWN_HOSTS: ${{ secrets.EDGE_KNOWN_HOSTS }}
+        # Secrets are synced from Infisical into the runner pod by the platform repo.
         run: |
-          install -m 600 /dev/null "$RUNNER_TEMP/edge_key"
-          install -m 600 /dev/null "$RUNNER_TEMP/edge_known_hosts"
-          printf '%s\n' "$EDGE_SSH_KEY" > "$RUNNER_TEMP/edge_key"
-          printf '%s\n' "$EDGE_KNOWN_HOSTS" > "$RUNNER_TEMP/edge_known_hosts"
-          EDGE_HOST="$EDGE_HOST" EDGE_SSH_KEY_FILE="$RUNNER_TEMP/edge_key" \
+          d=/secrets/edge-deploy
+          test -r "$d/EDGE_DEPLOY_SSH_KEY" || { echo "edge-deploy secrets not mounted" >&2; exit 1; }
+          install -m 600 "$d/EDGE_DEPLOY_SSH_KEY" "$RUNNER_TEMP/edge_key"
+          install -m 600 "$d/EDGE_KNOWN_HOSTS" "$RUNNER_TEMP/edge_known_hosts"
+          EDGE_HOST="$(cat "$d/${{ matrix.host_file }}")" \
+            EDGE_SSH_KEY_FILE="$RUNNER_TEMP/edge_key" \
             EDGE_KNOWN_HOSTS_FILE="$RUNNER_TEMP/edge_known_hosts" ./scripts/deploy.sh "${{ matrix.target }}"
           rm -f "$RUNNER_TEMP/edge_key" "$RUNNER_TEMP/edge_known_hosts"
