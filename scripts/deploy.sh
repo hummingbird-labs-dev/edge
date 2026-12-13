@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys ./Caddyfile to the external-edge host: validate, install, reload,
+# Deploys ./external/Caddyfile to the external-edge host: validate, install, reload,
 # and roll back to the previous Caddyfile if the reload fails.
 set -euo pipefail
 
@@ -11,7 +11,7 @@ ssh_opts=(-i "$EDGE_SSH_KEY_FILE" -o UserKnownHostsFile="$EDGE_KNOWN_HOSTS_FILE"
   -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o BatchMode=yes)
 target="edge-deploy@${EDGE_HOST}"
 
-scp "${ssh_opts[@]}" Caddyfile "${target}:/tmp/Caddyfile.new"
+scp "${ssh_opts[@]}" external/Caddyfile "${target}:/tmp/Caddyfile.new"
 
 ssh "${ssh_opts[@]}" "$target" bash -s <<'REMOTE'
 set -euo pipefail

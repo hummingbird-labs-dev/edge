@@ -1,17 +1,26 @@
 # edge
 
-Caddyfile for the `external-edge` reverse proxy, deployed automatically by
-GitHub Actions. Edit `Caddyfile`, merge to `main`, and the pipeline validates it,
-installs it on the host, and reloads Caddy.
+Caddy configuration for the two edge hosts:
+
+| Folder      | Host            | How it is applied                                      |
+| ----------- | --------------- | ------------------------------------------------------ |
+| `external/` | `external-edge` | Deployed by GitHub Actions when `main` changes         |
+| `internal/` | `internal-edge` | Reference only; rendered by Ansible in `configuration` |
+
+Edit `external/Caddyfile`, merge to `main`, and the pipeline validates it,
+installs it on the host, and reloads Caddy. `internal/Caddyfile` documents the
+LAN wildcard-TLS config; the live file comes from
+`configuration/templates/internal-edge.Caddyfile.j2` and the gitignored
+`internal_edge_services` list, so change both together.
 
 ## How it works
 
 ```text
-edit Caddyfile -> PR (validate) -> merge to main -> arc-runner-set -> ssh -> validate, install, reload
+edit external/Caddyfile -> PR (validate) -> merge to main -> arc-runner-set -> ssh -> validate, install, reload
 ```
 
 - Pull requests run `caddy validate` only.
-- Pushes to `main` that change `Caddyfile`, `scripts/**` or the workflow also run
+- Pushes to `main` that change `external/`, `scripts/**` or the workflow also run
   `scripts/deploy.sh` on the self-hosted `arc-runner-set` runner. It copies the
   file to the host as the restricted `edge-deploy` user, validates it there,
   replaces `/etc/caddy/Caddyfile`, and reloads Caddy. If the reload fails the
@@ -21,7 +30,7 @@ edit Caddyfile -> PR (validate) -> merge to main -> arc-runner-set -> ssh -> val
 
 ## Adding or removing a hostname
 
-Edit `Caddyfile` and add a site block with an **explicit** hostname (no
+Edit `external/Caddyfile` and add a site block with an **explicit** hostname (no
 wildcards), then open a PR and merge it:
 
 ```caddyfile
@@ -53,5 +62,5 @@ the playbook with `--tags config`.
 
 ```sh
 CADDY_ACME_EMAIL=a@b.c CADDY_HA_UPSTREAM=http://ha:8123 CADDY_K8S_UPSTREAM=http://k8s:80 \
-  caddy validate --config Caddyfile --adapter caddyfile
+  caddy validate --config external/Caddyfile --adapter caddyfile
 ```

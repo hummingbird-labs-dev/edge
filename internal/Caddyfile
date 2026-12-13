@@ -1,0 +1,41 @@
+# Reference Caddyfile for the internal-edge LXC (LAN TLS).
+#
+# This file is NOT deployed by the pipeline. The live config is rendered by
+# configuration/templates/internal-edge.Caddyfile.j2 from the gitignored
+# `internal_edge_services` list; keep this reference in sync with that template.
+# It needs a Caddy build with the Cloudflare DNS module and CLOUDFLARE_API_TOKEN
+# in the environment.
+{
+  email {$CADDY_ACME_EMAIL}
+  servers {
+    metrics
+  }
+}
+
+# One wildcard certificate (Cloudflare DNS-01) covers every LAN hostname.
+*.{$INTERNAL_DOMAIN} {
+  tls {
+    dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+  }
+
+  @caddy host caddy.{$INTERNAL_DOMAIN}
+  handle @caddy {
+    metrics
+  }
+
+  # One matcher and handle per service; add a block to publish another.
+  @grafana host grafana.{$INTERNAL_DOMAIN}
+  handle @grafana {
+    reverse_proxy {$GRAFANA_UPSTREAM}
+  }
+
+  @infisical host infisical.{$INTERNAL_DOMAIN}
+  handle @infisical {
+    reverse_proxy {$K8S_INGRESS_UPSTREAM}
+  }
+
+  # Anything not listed above is dropped.
+  handle {
+    abort
+  }
+}
