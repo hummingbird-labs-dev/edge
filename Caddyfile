@@ -1,14 +1,16 @@
-# Reference Caddyfile for the external-edge LXC (rendered by Ansible from
-# configuration/templates/caddyfile-v2.j2). Hostnames and upstreams come from env.
+# Caddyfile for the external-edge LXC, deployed by .github/workflows/deploy.yml.
+# Upstreams and the ACME email come from /etc/caddy/caddy.env on the host
+# (managed by the configuration repo), so no internal addresses live in git.
 {
   email {$CADDY_ACME_EMAIL}
 }
 
-{$CADDY_HA_DOMAIN} {
+ha.hummingbirdlabs.dev {
   reverse_proxy {$CADDY_HA_UPSTREAM}
 }
 
-# Optional: explicit, comma-separated k8s hostnames only (no wildcards)
-{$CADDY_K8S_DOMAINS} {
-  reverse_proxy {$CADDY_K8S_UPSTREAM}
-}
+# To publish a Kubernetes service, add an explicit hostname block (no wildcards):
+#
+# grafana.hummingbirdlabs.dev {
+#   reverse_proxy {$CADDY_K8S_UPSTREAM}
+# }

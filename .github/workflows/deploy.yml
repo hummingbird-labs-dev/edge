@@ -1,0 +1,46 @@
+name: deploy
+
+on:
+  pull_request:
+    paths: [Caddyfile, scripts/**, .github/workflows/deploy.yml]
+  push:
+    branches: [main]
+    paths: [Caddyfile, scripts/**, .github/workflows/deploy.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Caddyfile
+        run: |
+          docker run --rm -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            -e CADDY_ACME_EMAIL=ci@example.com \
+            -e CADDY_HA_UPSTREAM=http://ha.example.com:8123 \
+            -e CADDY_K8S_UPSTREAM=http://k8s.example.com:80 \
+            caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+  deploy:
+    needs: validate
+    if: github.event_name != 'pull_request'
+    runs-on: arc-runner-set
+    concurrency: deploy-external-edge
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to external-edge
+        env:
+          EDGE_HOST: ${{ secrets.EDGE_HOST }}
+          EDGE_SSH_KEY: ${{ secrets.EDGE_DEPLOY_SSH_KEY }}
+          EDGE_KNOWN_HOSTS: ${{ secrets.EDGE_KNOWN_HOSTS }}
+        run: |
+          install -m 600 /dev/null "$RUNNER_TEMP/edge_key"
+          install -m 600 /dev/null "$RUNNER_TEMP/edge_known_hosts"
+          printf '%s\n' "$EDGE_SSH_KEY" > "$RUNNER_TEMP/edge_key"
+          printf '%s\n' "$EDGE_KNOWN_HOSTS" > "$RUNNER_TEMP/edge_known_hosts"
+          EDGE_HOST="$EDGE_HOST" EDGE_SSH_KEY_FILE="$RUNNER_TEMP/edge_key" \
+            EDGE_KNOWN_HOSTS_FILE="$RUNNER_TEMP/edge_known_hosts" ./scripts/deploy.sh
+          rm -f "$RUNNER_TEMP/edge_key" "$RUNNER_TEMP/edge_known_hosts"
