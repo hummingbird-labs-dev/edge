@@ -63,7 +63,7 @@ needs read access to `/edge/**`. To change a value, edit it in Infisical and re-
 `deploy` workflow (`workflow_dispatch`).
 
 `INTERNAL_HOSTS` must include every hostname served from the cluster, including the Grafana
-hostname (`GRAFANA_URL` in `/platform-services/monitoring`, see the [`platform`](../platform) README), and
+hostname (`GRAFANA_HOSTNAME` in `/platform-services/monitoring`, see the [`platform`](../platform) README), and
 LAN DNS must resolve it to the internal edge.
 
 ## One-time setup
