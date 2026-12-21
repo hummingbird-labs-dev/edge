@@ -6,7 +6,9 @@
 }
 
 {$CADDY_ROOT_HOST} {
-  reverse_proxy {$CADDY_K8S_UPSTREAM}
+  reverse_proxy {$CADDY_K8S_UPSTREAM} {
+    header_up Host {$CADDY_ROOT_CLUSTER_HOST}
+  }
 }
 
 {$CADDY_HA_HOST} {

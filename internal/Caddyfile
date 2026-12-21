@@ -5,6 +5,9 @@
 # Every internal hostname goes to the same upstream, so there is one site block:
 #   INTERNAL_HOSTS    site address(es), e.g. a wildcard like *.lan.example.com
 #   INTERNAL_UPSTREAM the single reverse proxy target
+#
+# Rewrites the Host header to <subdomain>.cluster so Kubernetes Ingress manifests
+# stay domain-agnostic (e.g. airflow.lan.example.com -> airflow.cluster).
 {
   email {$CADDY_ACME_EMAIL}
   servers {
@@ -16,5 +19,7 @@
   tls {
     dns cloudflare {env.CLOUDFLARE_API_TOKEN}
   }
-  reverse_proxy {$INTERNAL_UPSTREAM}
+  reverse_proxy {$INTERNAL_UPSTREAM} {
+    header_up Host {labels.3}.cluster
+  }
 }
