@@ -1,8 +1,6 @@
 name: deploy
 
 on:
-  pull_request:
-    paths: [external/**, internal/**, .github/workflows/deploy.yml]
   push:
     branches: [main]
     paths: [external/**, internal/**, .github/workflows/deploy.yml]
@@ -30,7 +28,6 @@ jobs:
 
   deploy:
     needs: validate
-    if: github.event_name != 'pull_request'
     runs-on: arc-runner-set
     strategy:
       fail-fast: false
