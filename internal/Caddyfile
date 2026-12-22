@@ -2,9 +2,14 @@
 # The host needs a Caddy build with the Cloudflare DNS module. CLOUDFLARE_API_TOKEN and
 # the values below come from /edge/internal in Infisical (written to caddy.env by the pipeline).
 #
-# Every internal hostname goes to the same upstream, so there is one site block:
-#   INTERNAL_HOSTS    site address(es), e.g. a wildcard like *.lan.example.com
-#   INTERNAL_UPSTREAM the single reverse proxy target
+# Services that run outside the cluster, in their own LXCs, get an explicit site block. Caddy
+# prefers an exact hostname over a wildcard, so these win over INTERNAL_HOSTS:
+#   LAN_DOMAIN         the LAN domain, e.g. lan.example.com (hosts are infisical.<it>, registry.<it>)
+#   INFISICAL_UPSTREAM the Infisical LXC, e.g. http://10.0.0.5:8080
+#   REGISTRY_UPSTREAM  the registry LXC, e.g. http://10.0.0.6:5000
+# Every other internal hostname (served from the cluster) goes to the same upstream:
+#   INTERNAL_HOSTS     site address(es), e.g. a wildcard like *.lan.example.com
+#   INTERNAL_UPSTREAM  the single reverse proxy target
 {
   email {$CADDY_ACME_EMAIL}
   servers {
@@ -12,9 +17,26 @@
   }
 }
 
-{$INTERNAL_HOSTS} {
+(lan_tls) {
   tls {
     dns cloudflare {env.CLOUDFLARE_API_TOKEN}
   }
+}
+
+infisical.{$LAN_DOMAIN} {
+  import lan_tls
+  reverse_proxy {$INFISICAL_UPSTREAM}
+}
+
+# No request-size limit and no response buffering: image layers and charts are large.
+registry.{$LAN_DOMAIN} {
+  import lan_tls
+  reverse_proxy {$REGISTRY_UPSTREAM} {
+    flush_interval -1
+  }
+}
+
+{$INTERNAL_HOSTS} {
+  import lan_tls
   reverse_proxy {$INTERNAL_UPSTREAM}
 }

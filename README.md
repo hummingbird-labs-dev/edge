@@ -10,7 +10,9 @@ Caddy configuration for the two edge hosts:
 Edit a Caddyfile, merge to `main`, and the pipeline validates it, installs it and its
 environment (`/etc/caddy/caddy.env`, from Infisical) on the matching host, and reloads
 Caddy (restarts it when the environment changed). `internal/Caddyfile` is a single site
-block (`INTERNAL_HOSTS` routed to `INTERNAL_UPSTREAM`) with Cloudflare DNS-01 TLS.
+block per destination, all with Cloudflare DNS-01 TLS: `infisical.<LAN_DOMAIN>` and
+`registry.<LAN_DOMAIN>` go to their own LXCs (outside the cluster), and everything else in
+`INTERNAL_HOSTS` goes to `INTERNAL_UPSTREAM` (the cluster ingress).
 
 ## How it works
 
@@ -56,11 +58,18 @@ the folder for each host and writes it to that host's `caddy.env`
 | Folder           | Required keys                                                                                   |
 | ---------------- | ----------------------------------------------------------------------------------------------- |
 | `/edge/external` | `CADDY_ACME_EMAIL`, `CADDY_ROOT_HOST`, `CADDY_HA_HOST`, `CADDY_HA_UPSTREAM`, `CADDY_K8S_UPSTREAM` |
-| `/edge/internal` | `CLOUDFLARE_API_TOKEN`, `CADDY_ACME_EMAIL`, `INTERNAL_HOSTS`, `INTERNAL_UPSTREAM`                |
+| `/edge/internal` | `CLOUDFLARE_API_TOKEN`, `CADDY_ACME_EMAIL`, `LAN_DOMAIN`, `INFISICAL_UPSTREAM`, `REGISTRY_UPSTREAM`, `INTERNAL_HOSTS`, `INTERNAL_UPSTREAM` |
 
 Values must be single-line and shell-safe (no spaces). The runner's Infisical identity
 needs read access to `/edge/**`. To change a value, edit it in Infisical and re-run the
 `deploy` workflow (`workflow_dispatch`).
+
+`LAN_DOMAIN` is the same domain as `lan_domain` in `configuration/.env` and `DOMAIN` in the
+platform repo's `cluster-vars`. `INFISICAL_UPSTREAM` and `REGISTRY_UPSTREAM` are the LXC
+addresses, e.g. `http://<ip>:8080` and `http://<ip>:5000`. **Merging this adds the explicit
+`infisical` and `registry` site blocks, which immediately send those hostnames to the LXCs:
+do it only at the cutover step of
+[`infrastructure/docs/lxc-services.md`](../infrastructure/docs/lxc-services.md).**
 
 `INTERNAL_HOSTS` must include every hostname served from the cluster, including the Grafana
 hostname (`GRAFANA_HOSTNAME` in `/platform-services/monitoring`, see the [`platform`](../platform) README), and
