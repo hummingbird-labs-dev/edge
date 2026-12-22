@@ -1,6 +1,6 @@
-# Caddyfile for the internal-edge LXC (LAN TLS), deployed by .github/workflows/deploy.yml.
+# Caddyfile for the internal-edge LXC (LAN TLS), pulled by the host's caddyfile-sync timer.
 # The host needs a Caddy build with the Cloudflare DNS module. CLOUDFLARE_API_TOKEN and
-# the values below come from /edge/internal in Infisical (written to caddy.env by the pipeline).
+# the values below come from /edge/internal in Infisical (rendered to caddy.env by the host's Infisical agent).
 #
 # Services that run outside the cluster, in their own LXCs, get an explicit site block. Caddy
 # prefers an exact hostname over a wildcard, so these win over INTERNAL_HOSTS:

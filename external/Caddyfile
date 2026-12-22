@@ -1,6 +1,6 @@
-# Caddyfile for the external-edge LXC, deployed by .github/workflows/deploy.yml.
-# Hostnames, upstreams and the ACME email come from /etc/caddy/caddy.env (written from
-# Infisical /edge/external by the pipeline), so no internal addresses live in git.
+# Caddyfile for the external-edge LXC, pulled by the host's caddyfile-sync timer.
+# Hostnames, upstreams and the ACME email come from /etc/caddy/caddy.env (rendered from
+# Infisical /edge/external by the host's Infisical agent), so no internal addresses live in git.
 {
   email {$CADDY_ACME_EMAIL}
 }

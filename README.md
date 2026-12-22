@@ -18,19 +18,22 @@ block per destination, all with Cloudflare DNS-01 TLS: `infisical.<LAN_DOMAIN>` 
 ## How it works
 
 ```text
-edit a Caddyfile -> PR (validate) -> merge to main -> arc-runner-set -> ssh -> validate, install, reload
+edit a Caddyfile -> PR (validate) -> merge to main -> each edge host pulls it (about every 2 minutes) -> validate -> reload
 ```
 
-- Pull requests run `caddy validate` only.
-- Pushes to `main` that change `external/`, `internal/` or the workflow also run the
-  `deploy` job (one matrix job per host, all steps inline in
-  `.github/workflows/deploy.yml`) on the self-hosted `arc-runner-set` runner. It copies
-  the Caddyfile to the host as the restricted `edge-deploy` user, validates it there against the
-  host's own `caddy.env`, replaces `/etc/caddy/Caddyfile` and reloads Caddy. If that fails the
-  previous file is restored. The runner still reads the deploy secrets (SSH key, known hosts,
-  host addresses) from Infisical `/edge`.
-- `edge-deploy` can only replace the Caddyfile and run `sudo systemctl reload caddy` /
-  `restart caddy` (the restart is used by the host's Infisical agent).
+- Nothing is pushed to the hosts and the repo holds no deploy secrets. The workflow
+  (`.github/workflows/validate.yml`) only runs `caddy validate` on the external Caddyfile for pull
+  requests and pushes.
+- Each host runs the `caddyfile-sync` systemd timer (installed by
+  [`configuration`](../configuration)). It downloads its Caddyfile from `main` of this public repo
+  (`external/Caddyfile` or `internal/Caddyfile`; the raw.githubusercontent.com CDN can add up to
+  about 5 minutes), validates it with `caddy validate` against the host's own `caddy.env`, and
+  reloads Caddy only if the file changed and is valid. An invalid file is rejected and logged
+  (`journalctl -u caddyfile-sync`), and the running Caddyfile stays. A failed reload restores the
+  previous file. The internal Caddyfile needs the Cloudflare DNS module, so only the host can
+  validate it.
+- The environment (`/etc/caddy/caddy.env`) is rendered from Infisical by the host's Infisical agent.
+- Anyone who can merge to `main` can change what the edge serves, so protect `main` (required review).
 
 ## Adding or removing a hostname
 
@@ -60,15 +63,12 @@ next deploy):
 | `/edge/external` | `CADDY_ACME_EMAIL`, `CADDY_ROOT_HOST`, `CADDY_HA_HOST`, `CADDY_HA_UPSTREAM`, `CADDY_K8S_UPSTREAM` |
 | `/edge/internal` | `CLOUDFLARE_API_TOKEN`, `CADDY_ACME_EMAIL`, `LAN_DOMAIN`, `INFISICAL_UPSTREAM`, `REGISTRY_UPSTREAM`, `INTERNAL_HOSTS`, `CLUSTER_UPSTREAM` |
 
-Values must be single-line and shell-safe (no spaces). The runner's Infisical identity
-needs read access to `/edge/**`. To change a value, edit it in Infisical; the agent picks it up and restarts Caddy. No deploy run is needed.
+Values must be single-line and shell-safe (no spaces). Each host's machine identity needs read
+access to its own folder only. To change a value, edit it in Infisical; the agent picks it up and restarts Caddy. No deploy run is needed.
 
 `LAN_DOMAIN` is the same domain as `lan_domain` in `configuration/.env` and `DOMAIN` in the
 platform repo's `cluster-vars`. `INFISICAL_UPSTREAM` and `REGISTRY_UPSTREAM` are the LXC
-addresses, e.g. `http://<ip>:8080` and `http://<ip>:5000`. **Merging this adds the explicit
-`infisical` and `registry` site blocks, which immediately send those hostnames to the LXCs:
-do it only at the cutover step of
-[`infrastructure/docs/lxc-services.md`](../infrastructure/docs/lxc-services.md).**
+addresses, e.g. `http://<ip>:8080` and `http://<ip>:5000`.
 
 `INTERNAL_HOSTS` must include every hostname served from the cluster, including the Grafana
 hostname (`GRAFANA_HOSTNAME` in `/platform-services/monitoring`, see the [`platform`](../platform) README), and
@@ -78,18 +78,12 @@ LAN DNS must resolve it to the internal edge.
 
 1. Provision the LXC with Terraform and bootstrap it from
    [`configuration`](../configuration): `ansible-playbook playbooks/external-edge.yml`
-   (internal: `playbooks/internal-edge.yml`). It installs Caddy, seeds an empty
-   `caddy.env` and Caddyfile, and creates the `edge-deploy` user with the deploy public key.
-2. In Infisical (project `hummingbirdlabs-dev-m77-b`, env `prod`, path `/edge`) add
-   `EXTERNAL_EDGE_HOST` and `INTERNAL_EDGE_HOST` (the host addresses),
-   `EDGE_DEPLOY_SSH_KEY` (private key matching `caddy_deploy_public_key` in
-   `configuration/.env`) and `EDGE_KNOWN_HOSTS` (the pinned
-   `ssh-keyscan -t ed25519` lines for both hosts). The "Fetch secrets from Infisical"
-   step reads them at run time, logging in as the runner pod's Kubernetes service
-   account (a machine identity using Kubernetes auth, allowed for `arc-runners/default`,
-   with read access to `/edge`). Its ID and the other `INFISICAL_*` settings are set on
-   the runner in the `platform` repo. No deploy secrets live in GitHub or in a
-   Kubernetes Secret.
+   (internal: `playbooks/internal-edge.yml`). It installs Caddy, creates the unprivileged
+   `caddy-config` account, installs the `caddyfile-sync` timer and the Infisical agent, and
+   seeds an empty `caddy.env` and Caddyfile.
+2. In Infisical (project `hummingbirdlabs-dev-m77-b`, env `prod`) create one Universal Auth machine
+   identity per host with read access to `/edge/external` or `/edge/internal`, and put its
+   credentials in `configuration/.env` (see its `.env.example`).
 3. Add the `/edge/external` and `/edge/internal` keys listed above.
 
 ## Local validation
