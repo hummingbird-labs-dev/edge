@@ -9,7 +9,7 @@
 #   REGISTRY_UPSTREAM  the registry LXC, e.g. http://10.0.0.6:5000
 # Every other internal hostname (served from the cluster) goes to the same upstream:
 #   INTERNAL_HOSTS     site address(es), e.g. a wildcard like *.lan.example.com
-#   INTERNAL_UPSTREAM  the single reverse proxy target
+#   CLUSTER_UPSTREAM  the single reverse proxy target
 {
   email {$CADDY_ACME_EMAIL}
   servers {
@@ -38,5 +38,5 @@ registry.{$LAN_DOMAIN} {
 
 {$INTERNAL_HOSTS} {
   import lan_tls
-  reverse_proxy {$INTERNAL_UPSTREAM}
+  reverse_proxy {$CLUSTER_UPSTREAM}
 }

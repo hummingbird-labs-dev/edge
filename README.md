@@ -12,7 +12,7 @@ environment (`/etc/caddy/caddy.env`, from Infisical) on the matching host, and r
 Caddy (restarts it when the environment changed). `internal/Caddyfile` is a single site
 block per destination, all with Cloudflare DNS-01 TLS: `infisical.<LAN_DOMAIN>` and
 `registry.<LAN_DOMAIN>` go to their own LXCs (outside the cluster), and everything else in
-`INTERNAL_HOSTS` goes to `INTERNAL_UPSTREAM` (the cluster ingress).
+`INTERNAL_HOSTS` goes to `CLUSTER_UPSTREAM` (the cluster ingress).
 
 ## How it works
 
@@ -58,7 +58,7 @@ the folder for each host and writes it to that host's `caddy.env`
 | Folder           | Required keys                                                                                   |
 | ---------------- | ----------------------------------------------------------------------------------------------- |
 | `/edge/external` | `CADDY_ACME_EMAIL`, `CADDY_ROOT_HOST`, `CADDY_HA_HOST`, `CADDY_HA_UPSTREAM`, `CADDY_K8S_UPSTREAM` |
-| `/edge/internal` | `CLOUDFLARE_API_TOKEN`, `CADDY_ACME_EMAIL`, `LAN_DOMAIN`, `INFISICAL_UPSTREAM`, `REGISTRY_UPSTREAM`, `INTERNAL_HOSTS`, `INTERNAL_UPSTREAM` |
+| `/edge/internal` | `CLOUDFLARE_API_TOKEN`, `CADDY_ACME_EMAIL`, `LAN_DOMAIN`, `INFISICAL_UPSTREAM`, `REGISTRY_UPSTREAM`, `INTERNAL_HOSTS`, `CLUSTER_UPSTREAM` |
 
 Values must be single-line and shell-safe (no spaces). The runner's Infisical identity
 needs read access to `/edge/**`. To change a value, edit it in Infisical and re-run the
