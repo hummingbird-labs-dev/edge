@@ -35,10 +35,8 @@ jobs:
         include:
           - target: external
             host_secret: EXTERNAL_EDGE_HOST
-            required_env: CADDY_ACME_EMAIL CADDY_ROOT_HOST CADDY_HA_HOST CADDY_HA_UPSTREAM CADDY_K8S_UPSTREAM
           - target: internal
             host_secret: INTERNAL_EDGE_HOST
-            required_env: CLOUDFLARE_API_TOKEN CADDY_ACME_EMAIL LAN_DOMAIN INFISICAL_UPSTREAM REGISTRY_UPSTREAM INTERNAL_HOSTS CLUSTER_UPSTREAM
     concurrency: deploy-${{ matrix.target }}-edge
     env:
       TARGET: ${{ matrix.target }}
@@ -47,7 +45,8 @@ jobs:
 
       # Logs in to Infisical as the runner pod's Kubernetes service account (connection
       # settings INFISICAL_* come from the runner pod environment) and writes one file per
-      # secret. Deploy secrets come from /edge, the Caddy environment from /edge/<target>.
+      # secret. Only the deploy secrets (SSH key, known hosts, host addresses) come from /edge; the Caddy
+      # environment (caddy.env) is rendered on each host by its own Infisical agent.
       - name: Fetch secrets from Infisical
         run: |
           set -euo pipefail
@@ -76,20 +75,8 @@ jobs:
           }
 
           fetch /edge "$RUNNER_TEMP/deploy-secrets"
-          fetch "/edge/${TARGET}" "$RUNNER_TEMP/caddy-env"
 
-      - name: Build caddy.env
-        run: |
-          set -euo pipefail
-          umask 077
-          for key in ${{ matrix.required_env }}; do
-            test -s "$RUNNER_TEMP/caddy-env/${key}" || { echo "missing Infisical secret ${key} in /edge/${TARGET}" >&2; exit 1; }
-          done
-          for f in "$RUNNER_TEMP"/caddy-env/*; do
-            printf '%s=%s\n' "$(basename "$f")" "$(cat "$f")"
-          done > "$RUNNER_TEMP/caddy.env"
-
-      - name: Deploy Caddyfile and caddy.env to ${{ matrix.target }}-edge
+      - name: Deploy Caddyfile to ${{ matrix.target }}-edge
         run: |
           set -euo pipefail
           umask 077
@@ -100,38 +87,29 @@ jobs:
           host="edge-deploy@$(cat "$s/${{ matrix.host_secret }}")"
 
           scp "${ssh_opts[@]}" "${TARGET}/Caddyfile" "${host}:/tmp/Caddyfile.new"
-          scp "${ssh_opts[@]}" "$RUNNER_TEMP/caddy.env" "${host}:/tmp/caddy.env.new"
 
-          # Validate with the new environment, swap both files, restart Caddy if the
-          # environment changed (reload does not re-read it) else reload, and roll back on failure.
+          # Validate with the host's own environment (rendered by its Infisical agent), swap the
+          # Caddyfile, reload, and roll back on failure.
           ssh "${ssh_opts[@]}" "$host" bash -s <<'REMOTE'
           set -euo pipefail
           umask 077
           cfg=/etc/caddy/Caddyfile
-          env=/etc/caddy/caddy.env
-          trap 'rm -f /tmp/Caddyfile.new /tmp/caddy.env.new /tmp/Caddyfile.prev /tmp/caddy.env.prev' EXIT
+          trap 'rm -f /tmp/Caddyfile.new /tmp/Caddyfile.prev' EXIT
 
-          set -a; . /tmp/caddy.env.new; set +a
+          set -a; . /etc/caddy/caddy.env; set +a
           caddy validate --config /tmp/Caddyfile.new --adapter caddyfile
 
           cp "$cfg" /tmp/Caddyfile.prev
-          touch "$env"
-          cp "$env" /tmp/caddy.env.prev
-          action=restart
-          if cmp -s /tmp/caddy.env.new "$env"; then action=reload; fi
-
           cat /tmp/Caddyfile.new > "$cfg"
-          cat /tmp/caddy.env.new > "$env"
-          if ! sudo -n /usr/bin/systemctl "$action" caddy; then
-            echo "${action} failed, restoring previous Caddyfile and environment" >&2
+          if ! sudo -n /usr/bin/systemctl reload caddy; then
+            echo "reload failed, restoring previous Caddyfile" >&2
             cat /tmp/Caddyfile.prev > "$cfg"
-            cat /tmp/caddy.env.prev > "$env"
-            sudo -n /usr/bin/systemctl "$action" caddy
+            sudo -n /usr/bin/systemctl reload caddy
             exit 1
           fi
-          echo "Caddyfile and environment deployed (caddy ${action})"
+          echo "Caddyfile deployed (caddy reload)"
           REMOTE
 
       - name: Remove secrets from the runner
         if: always()
-        run: rm -rf "$RUNNER_TEMP/deploy-secrets" "$RUNNER_TEMP/caddy-env" "$RUNNER_TEMP/caddy.env" "$RUNNER_TEMP/ssh_key"
+        run: rm -rf "$RUNNER_TEMP/deploy-secrets" "$RUNNER_TEMP/ssh_key"

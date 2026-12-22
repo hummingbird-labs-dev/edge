@@ -7,9 +7,10 @@ Caddy configuration for the two edge hosts:
 | `external/` | `external-edge` | Deployed by GitHub Actions when `main` changes         |
 | `internal/` | `internal-edge` | Deployed by GitHub Actions when `main` changes         |
 
-Edit a Caddyfile, merge to `main`, and the pipeline validates it, installs it and its
-environment (`/etc/caddy/caddy.env`, from Infisical) on the matching host, and reloads
-Caddy (restarts it when the environment changed). `internal/Caddyfile` is a single site
+Edit a Caddyfile, merge to `main`, and the pipeline validates it, installs it on the matching host and
+reloads Caddy. The environment (`/etc/caddy/caddy.env`) is not part of the pipeline: an Infisical agent on
+each host renders it from Infisical and restarts Caddy when a value changes (see
+[`configuration`](../configuration)). `internal/Caddyfile` is a single site
 block per destination, all with Cloudflare DNS-01 TLS: `infisical.<LAN_DOMAIN>` and
 `registry.<LAN_DOMAIN>` go to their own LXCs (outside the cluster), and everything else in
 `INTERNAL_HOSTS` goes to `CLUSTER_UPSTREAM` (the cluster ingress).
@@ -24,12 +25,12 @@ edit a Caddyfile -> PR (validate) -> merge to main -> arc-runner-set -> ssh -> v
 - Pushes to `main` that change `external/`, `internal/` or the workflow also run the
   `deploy` job (one matrix job per host, all steps inline in
   `.github/workflows/deploy.yml`) on the self-hosted `arc-runner-set` runner. It copies
-  both files to the host as the restricted `edge-deploy` user, validates them there,
-  replaces `/etc/caddy/Caddyfile` and `/etc/caddy/caddy.env`, and reloads Caddy
-  (`restart` if `caddy.env` changed, since reload does not re-read it). If that fails the
-  previous files are restored.
-- `edge-deploy` can only replace those two files and run
-  `sudo systemctl reload caddy` / `restart caddy`.
+  the Caddyfile to the host as the restricted `edge-deploy` user, validates it there against the
+  host's own `caddy.env`, replaces `/etc/caddy/Caddyfile` and reloads Caddy. If that fails the
+  previous file is restored. The runner still reads the deploy secrets (SSH key, known hosts,
+  host addresses) from Infisical `/edge`.
+- `edge-deploy` can only replace the Caddyfile and run `sudo systemctl reload caddy` /
+  `restart caddy` (the restart is used by the host's Infisical agent).
 
 ## Adding or removing a hostname
 
@@ -45,15 +46,14 @@ wildcards), then open a PR and merge it:
 Also create the DNS record pointing at the edge host. Remove the block to
 unpublish. Hostnames, upstream addresses, the ACME email and the Cloudflare token are not in git:
 they are environment placeholders (`{$CADDY_HA_UPSTREAM}`, `{$INTERNAL_HOSTS}`, ...)
-loaded from `/etc/caddy/caddy.env`, which the pipeline writes from Infisical on every
-deploy. A new placeholder needs a matching Infisical key (and an entry in the
-`required_env` matrix entry in the workflow).
+loaded from `/etc/caddy/caddy.env`, which the host's Infisical agent renders from Infisical
+(within about a minute of a change). A new placeholder needs a matching Infisical key.
 
 ## Caddy environment (Infisical)
 
-In project `hummingbirdlabs-dev-m77-b`, env `prod`, the pipeline reads every key in
-the folder for each host and writes it to that host's `caddy.env`
-(secrets are masked in logs; the deploy fails if a required key is missing):
+In project `hummingbirdlabs-dev-m77-b`, env `prod`, each host's Infisical agent renders every key in
+its folder into that host's `caddy.env`. Keys Caddy needs (a missing one makes `caddy validate` fail on the
+next deploy):
 
 | Folder           | Required keys                                                                                   |
 | ---------------- | ----------------------------------------------------------------------------------------------- |
@@ -61,8 +61,7 @@ the folder for each host and writes it to that host's `caddy.env`
 | `/edge/internal` | `CLOUDFLARE_API_TOKEN`, `CADDY_ACME_EMAIL`, `LAN_DOMAIN`, `INFISICAL_UPSTREAM`, `REGISTRY_UPSTREAM`, `INTERNAL_HOSTS`, `CLUSTER_UPSTREAM` |
 
 Values must be single-line and shell-safe (no spaces). The runner's Infisical identity
-needs read access to `/edge/**`. To change a value, edit it in Infisical and re-run the
-`deploy` workflow (`workflow_dispatch`).
+needs read access to `/edge/**`. To change a value, edit it in Infisical; the agent picks it up and restarts Caddy. No deploy run is needed.
 
 `LAN_DOMAIN` is the same domain as `lan_domain` in `configuration/.env` and `DOMAIN` in the
 platform repo's `cluster-vars`. `INFISICAL_UPSTREAM` and `REGISTRY_UPSTREAM` are the LXC
