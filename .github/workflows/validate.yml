@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: arc-runners-public
     steps:
       - uses: actions/checkout@v4
       # Only external/ is validated here; internal/ needs the Cloudflare DNS module, so the
